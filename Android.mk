@@ -170,6 +170,11 @@ LOCAL_C_INCLUDES       += $(TOP)/external/tinycompress/include
 LOCAL_SHARED_LIBRARIES += libtinyalsa libtinycompress
 endif
 
+ifeq ($(call soong_config_get,pal,awinic_cal),true)
+LOCAL_CFLAGS    += -DPAL_AWINIC_CAL
+LOCAL_SRC_FILES += utils/src/SonyAwinicCal.cpp
+endif
+
 include $(BUILD_SHARED_LIBRARY)
 
 #-------------------------------------------

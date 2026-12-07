@@ -36,6 +36,7 @@
 
 #include "SessionAlsaCompress.h"
 #include "SessionAlsaUtils.h"
+#include "SonyAwinicCal.h"
 #include "Stream.h"
 #include "ResourceManager.h"
 #include "media_fmt_api.h"
@@ -1024,6 +1025,9 @@ int SessionAlsaCompress::connectSessionDevice(Stream* streamHandle, pal_stream_t
                     }
                 }
             }
+        } else if (dAttr.id == PAL_DEVICE_OUT_SPEAKER && compressDevIds.size()) {
+            sonyAwinicCalPrepareSession(mixer, compressDevIds.at(0),
+                                        rxAifBackEndsToConnect[0].second.data());
         }
     }
 
@@ -1516,6 +1520,10 @@ int SessionAlsaCompress::start(Stream * s)
                         goto exit;
                     }
                 }
+
+                if (dAttr.id == PAL_DEVICE_OUT_SPEAKER)
+                    sonyAwinicCalPrepareSession(mixer, compressDevIds.at(0),
+                                                rxAifBackEnds[i].second.data());
 
                 if (!status && isMixerEventCbRegd && !isPauseRegistrationDone) {
                     // Register for callback for Soft Pause

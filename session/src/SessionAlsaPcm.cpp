@@ -48,6 +48,7 @@
 #include "us_gen_api.h"
 #include "SessionAlsaPcm.h"
 #include "SessionAlsaUtils.h"
+#include "SonyAwinicCal.h"
 #include "Stream.h"
 #include "ResourceManager.h"
 #include "detection_cmn_api.h"
@@ -1795,6 +1796,9 @@ silence_det_setup_done:
                         goto exit;
                     }
                 }
+                if (dAttr.id == PAL_DEVICE_OUT_SPEAKER && pcmDevIds.size())
+                    sonyAwinicCalPrepareSession(mixer, pcmDevIds.at(0),
+                                                rxAifBackEnds[i].second.data());
                 if ((ResourceManager::isChargeConcurrencyEnabled) &&
                     (dAttr.id == PAL_DEVICE_OUT_SPEAKER)) {
                     status = Session::NotifyChargerConcurrency(rm, true);
@@ -2809,6 +2813,9 @@ int SessionAlsaPcm::connectSessionDevice(Stream* streamHandle, pal_stream_type_t
                 }
             }
         } else {
+            if (dAttr.id == PAL_DEVICE_OUT_SPEAKER && pcmDevIds.size())
+                sonyAwinicCalPrepareSession(mixer, pcmDevIds.at(0),
+                                            rxAifBackEndsToConnect[0].second.data());
             if (streamType == PAL_STREAM_SENSOR_PCM_RENDERER) {
                 // update sr/ch/bw in dAttr if virtual port is enabled
                 if (rm->activeGroupDevConfig) {
