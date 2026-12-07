@@ -175,6 +175,11 @@ LOCAL_CFLAGS    += -DPAL_AWINIC_CAL
 LOCAL_SRC_FILES += utils/src/SonyAwinicCal.cpp
 endif
 
+ifeq ($(call soong_config_get,pal,cirrus_cal),true)
+LOCAL_CFLAGS    += -DPAL_CIRRUS_CAL
+LOCAL_SRC_FILES += utils/src/SonyCirrusCal.cpp
+endif
+
 include $(BUILD_SHARED_LIBRARY)
 
 #-------------------------------------------
