@@ -65,6 +65,7 @@
 
 
 #include "SpeakerProtection.h"
+#include "SonyAwinicCal.h"
 #include "PalAudioRoute.h"
 #include "ResourceManager.h"
 #include "SessionAlsaUtils.h"
@@ -1286,6 +1287,11 @@ SpeakerProtection::SpeakerProtection(struct pal_device *device,
         goto exit;
     }
 
+    if (sonyAwinicCalPresent()) {
+        PAL_INFO(LOG_TAG, "Awinic PAs, no Qualcomm speaker calibration");
+        goto exit;
+    }
+
     fp = fopen(PAL_SP_TEMP_PATH, "rb");
     if (fp) {
         PAL_DBG(LOG_TAG, "Cal File exists. Reading from it");
@@ -1676,6 +1682,9 @@ int SpeakerProtection::viTxSetupThreadLoop()
 
     flags = PCM_IN;
 
+    if (sonyAwinicCalPresent())
+        goto open_tx;
+
     //Setting the mode of VI module
     modeConfg.num_speakers = vi_device.channels;
     switch (rm->mSpkrProtModeValue.operationMode) {
@@ -1855,6 +1864,7 @@ int SpeakerProtection::viTxSetupThreadLoop()
         }
     }
 
+open_tx:
     txPcm = pcm_open(rm->getVirtualSndCard(), pcmDevIdTx.at(0), flags, &config);
     if (!txPcm) {
         PAL_ERR(LOG_TAG, "txPcm open failed");
@@ -1865,6 +1875,9 @@ int SpeakerProtection::viTxSetupThreadLoop()
         PAL_ERR(LOG_TAG, "txPcm open not ready");
         goto err_pcm_open;
     }
+
+    if (sonyAwinicCalPresent())
+        goto start_tx;
 
     PAL_DBG(LOG_TAG, "registering DC detection event for VI module");
     payloadSize = sizeof(struct agm_event_reg_cfg);
@@ -1885,12 +1898,14 @@ int SpeakerProtection::viTxSetupThreadLoop()
             PAL_ERR(LOG_TAG, "Failed to register callback to rm");
     }
 
+start_tx:
     enableDevice(audioRoute, mSndDeviceName_vi);
     PAL_DBG(LOG_TAG, "pcm start for TX");
     if (pcm_start(txPcm) < 0) {
         PAL_ERR(LOG_TAG, "pcm start failed for TX path");
         goto deregister_cb;
     }
+    sonyAwinicCalViStarted();
 
     goto exit;
 
@@ -2080,6 +2095,10 @@ int32_t SpeakerProtection::spkrProtProcessingMode(bool flag)
 
         stream = static_cast<Stream *>(activeStreams[0]);
         stream->getAssociatedSession(&session);
+
+        /* MODULE_SP is the Awinic module there, it takes no SP params */
+        if (sonyAwinicCalPresent())
+            goto exit;
 
         ret = session->getMIID(backEndNameRx.c_str(), MODULE_SP, &miid);
         if (ret) {
@@ -2509,6 +2528,11 @@ int SpeakerProtection::speakerProtectionDynamicCal()
 
     PAL_DBG(LOG_TAG, "Enter");
 
+    if (sonyAwinicCalPresent()) {
+        PAL_INFO(LOG_TAG, "Awinic PAs, no Qualcomm speaker calibration");
+        return -ENOSYS;
+    }
+
     if (calThrdCreated) {
         PAL_DBG(LOG_TAG, "Calibration already triggered Thread State %d",
                         calThrdCreated);
@@ -2539,7 +2563,8 @@ int SpeakerProtection::start()
 
     if (ResourceManager::isVIRecordStarted) {
         PAL_DBG(LOG_TAG, "record running so just update SP payload");
-        updateSPcustomPayload();
+        if (!sonyAwinicCalPresent())
+            updateSPcustomPayload();
     }
     else {
         spkrProtProcessingMode(true);
@@ -2972,7 +2997,7 @@ int32_t SpeakerFeedback::start()
     ResourceManager::isVIRecordStarted = true;
     // Do the customPayload configuration for VI path and call the Device::start
     PAL_DBG(LOG_TAG," Feedback start\n");
-    if (rm->isSpeakerProtectionEnabled)
+    if (rm->isSpeakerProtectionEnabled && !sonyAwinicCalPresent())
         updateVIcustomPayload();
 
     Device::start();

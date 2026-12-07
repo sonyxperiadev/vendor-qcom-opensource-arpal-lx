@@ -50,6 +50,7 @@
 #include "PalCommon.h"
 #include "mem_logger.h"
 #include "PerfLock.h"
+#include "SonyAwinicCal.h"
 class Stream;
 
 /**
@@ -123,6 +124,8 @@ int32_t pal_init(void)
         goto exit;
     }
 
+    sonyAwinicCalInit();
+
 exit:
     pal_mutex.unlock();
     PAL_DBG(LOG_TAG, "Exit. exit status : %d ", ret);
@@ -159,6 +162,9 @@ void pal_deinit(void)
         PAL_ERR(LOG_TAG, "ResourceManager::getInstance() failed: %s", e.what());
         goto exit;
     }
+
+    sonyAwinicCalDeinit();
+
     kpiEnqueue(__func__, true);
     rm->deInitContextManager();
     kpiEnqueue(__func__, false);
