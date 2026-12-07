@@ -51,6 +51,7 @@
 #include "mem_logger.h"
 #include "PerfLock.h"
 #include "SonyAwinicCal.h"
+#include "SonyCirrusCal.h"
 class Stream;
 
 /**
@@ -125,6 +126,7 @@ int32_t pal_init(void)
     }
 
     sonyAwinicCalInit();
+    sonyCirrusCalInit();
 
 exit:
     pal_mutex.unlock();
@@ -164,6 +166,7 @@ void pal_deinit(void)
     }
 
     sonyAwinicCalDeinit();
+    sonyCirrusCalDeinit();
 
     kpiEnqueue(__func__, true);
     rm->deInitContextManager();
