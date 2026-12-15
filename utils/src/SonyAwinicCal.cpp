@@ -11,7 +11,8 @@
  *    session starts on the speaker,
  *  - send the PA voltage offsets the driver reports,
  *  - relay the algorithm authentication handshake between the module and
- *    the PAs (DSP challenge -> "aw_algo_auth" control -> DSP),
+ *    the PAs (DSP challenge -> "aw_algo_auth" control -> DSP), for module
+ *    builds that ask for it,
  *  - measure Re (factory calibration) and store it when no calibration is
  *    stored. The measurement runs on silence played by PAL itself, once the
  *    speaker is free after boot.
@@ -221,7 +222,8 @@ int dspSetParam(const Path &p, uint32_t paramId, const void *data, size_t size) 
     return 0;
 }
 
-int dspGetParam(const Path &p, uint32_t paramId, void *data, size_t size) {
+int dspGetParam(const Path &p, uint32_t paramId, void *data, size_t size,
+                bool optional = false) {
     std::shared_ptr<ResourceManager> rm = ResourceManager::getInstance();
     std::vector<uint8_t> buf(align8(sizeof(struct apm_module_param_data_t) + size), 0);
     struct apm_module_param_data_t *hdr = (struct apm_module_param_data_t *)buf.data();
@@ -245,7 +247,11 @@ int dspGetParam(const Path &p, uint32_t paramId, void *data, size_t size) {
 
     if (mixer_ctl_set_array(ctl, buf.data(), buf.size()) ||
         mixer_ctl_get_array(ctl, buf.data(), buf.size())) {
-        PAL_ERR(LOG_TAG, "get param 0x%x failed", paramId);
+        if (optional) {
+            PAL_DBG(LOG_TAG, "get param 0x%x failed", paramId);
+        } else {
+            PAL_ERR(LOG_TAG, "get param 0x%x failed", paramId);
+        }
         return -EIO;
     }
 
@@ -705,7 +711,11 @@ void SonyAwinicCal::sendOffsets(const Path &p, struct mixer *hw) {
     }
 }
 
-/* The module hands out a challenge, the PA driver answers it. */
+/*
+ * The module hands out a challenge, the PA driver answers it. Optional: not
+ * every module build authenticates, and one that does not rejects the
+ * authentication param.
+ */
 void SonyAwinicCal::authenticate(const Path &p, struct mixer *hw) {
     struct mixer_ctl *ctl = mixer_get_ctl_by_name(hw, "aw_algo_auth");
     AuthData auth = {};
@@ -716,8 +726,12 @@ void SonyAwinicCal::authenticate(const Path &p, struct mixer *hw) {
     }
 
     std::lock_guard<std::mutex> lock(gDspLock);
-    if (dspGetParam(p, kParamAuth, &auth, sizeof(auth)) ||
-        mixer_ctl_set_array(ctl, &auth, sizeof(auth)) ||
+    if (dspGetParam(p, kParamAuth, &auth, sizeof(auth), true)) {
+        PAL_DBG(LOG_TAG, "module does not authenticate, skipping");
+        return;
+    }
+
+    if (mixer_ctl_set_array(ctl, &auth, sizeof(auth)) ||
         mixer_ctl_get_array(ctl, &auth, sizeof(auth)) ||
         dspSetParam(p, kParamAuth, &auth, sizeof(auth))) {
         PAL_ERR(LOG_TAG, "algorithm authentication failed");
@@ -990,9 +1004,14 @@ void SonyAwinicCal::init() {
     mPresent = true;
 
     re = calibratedRe();
-    for (int ch = 0; ch < count && ch < (int)re.size(); ch++)
-        if (re[ch])
+    for (int ch = 0; ch < count; ch++) {
+        if (ch < (int)re.size() && re[ch]) {
+            PAL_INFO(LOG_TAG, "ch%d: calibrated Re %d mOhm", ch, re[ch]);
             valid++;
+        } else {
+            PAL_INFO(LOG_TAG, "ch%d: not calibrated", ch);
+        }
+    }
 
     if (valid == count)
         return;

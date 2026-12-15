@@ -24,7 +24,8 @@ bool sonyAwinicCalPresent(void);
 /*
  * Prepare the Awinic module in the speaker graph of a session that starts
  * on, or connects to, the speaker: send Re and the PA voltage offsets, and
- * relay the algorithm authentication between the DSP and the PAs.
+ * relay the algorithm authentication between the DSP and the PAs when the
+ * module asks for it.
  */
 void sonyAwinicCalPrepareSession(struct mixer *mixer, int device, const char *intf_name);
 
